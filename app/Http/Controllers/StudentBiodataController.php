@@ -177,6 +177,11 @@ class StudentBiodataController extends Controller
             'schedule' => $this->scheduleLabel($days[$student->day1] ?? null, $days[$student->day2] ?? null, $student->course_time),
             'parents' => $parents,
             'registrationPayments' => $registrationPayments,
+            'notes' => DB::table('student_notes')
+                ->where('student_id', $student->id)
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->get(),
             'barcode' => $this->barcode($student),
         ];
     }
@@ -282,8 +287,15 @@ class StudentBiodataController extends Controller
             $summary[$row->status_key]++;
         });
 
-        // kelas terbaru di atas (urutan kemunculan pertama = tanggal terbaru)
-        $classes = $rows->groupBy('price_id')->map(function ($sessions) use ($days) {
+        // Pisahkan histori untuk kelas dan jadwal yang berbeda, meski price_id sama.
+        $classes = $rows->groupBy(function ($row) {
+            return serialize([
+                $row->price_id,
+                $row->day1,
+                $row->day2,
+                $row->course_time,
+            ]);
+        })->map(function ($sessions) use ($days) {
             $latest = $sessions->first();
 
             return [
@@ -304,38 +316,40 @@ class StudentBiodataController extends Controller
      * ------------------------------------------------------------- */
     private function tests(int $studentId): array
     {
-        $testItems = DB::table('test_items')->get();
-
         $scores = DB::table('student_scores')
-            ->join('tests', 'tests.id', 'student_scores.test_id')
+            ->leftJoin('tests', 'tests.id', 'student_scores.test_id')
             ->leftJoin('price', 'price.id', 'student_scores.price_id')
-            ->leftJoin('student', 'student.id', 'student_scores.student_id')
-            ->leftJoin('teacher', 'teacher.id', 'student.id_teacher')
             ->where('student_scores.student_id', $studentId)
             ->select(
                 'student_scores.*',
                 'tests.name as test_name',
-                'price.program as class',
-                'teacher.name as teacher_name'
+                'price.program as class'
             )
             ->orderByDesc('student_scores.date')
+            ->orderByDesc('student_scores.id')
             ->get();
 
-        $details = DB::table('student_score_details')
-            ->whereIn('student_score_id', $scores->pluck('id'))
+        $details = DB::table('student_score_details as details')
+            ->leftJoin('test_items as items', 'items.id', 'details.test_item_id')
+            ->whereIn('details.student_score_id', $scores->pluck('id'))
+            ->select('details.*', 'items.name as test_item_name')
+            ->orderBy('details.id')
             ->get()
-            ->groupBy('student_score_id')
-            ->map(fn($items) => $items->keyBy('test_item_id'));
+            ->groupBy('student_score_id');
 
         $scores->each(function ($score) use ($details) {
             $grade = \Helper::getGrade($score->average_score);
             $score->grade_badge = in_array($grade, ['A', 'B']) ? 'badge-success' : ($grade == 'C' ? 'badge-warning' : 'badge-danger');
             $score->details = $details->get($score->id, collect());
+            $score->class_label = $score->class ?: ($score->price_id
+                ? 'Unknown class (#' . $score->price_id . ')'
+                : 'Class not recorded');
         });
 
         return [
-            'testItems' => $testItems,
-            'scoresByClass' => $scores->groupBy(fn($score) => $score->class ?? '-'),
+            'scoresByClass' => $scores->groupBy(fn($score) => $score->price_id === null
+                ? 'unassigned'
+                : 'price-' . $score->price_id),
             'total' => $scores->count(),
         ];
     }
@@ -359,14 +373,7 @@ class StudentBiodataController extends Controller
                 $row->schedule = $this->scheduleLabel($days[$row->day_1] ?? null, $days[$row->day_2] ?? null, $row->course_time);
             });
 
-        $files = DB::table('certificate_student')
-            ->leftJoin('price', 'price.id', 'certificate_student.price_id')
-            ->where('certificate_student.student_id', $student->id)
-            ->select('certificate_student.file', 'certificate_student.created_at', 'price.program as class')
-            ->orderByDesc('certificate_student.created_at')
-            ->get();
-
-        return ['history' => $history, 'files' => $files];
+        return ['history' => $history];
     }
 
     /* ---------------------------------------------------------------

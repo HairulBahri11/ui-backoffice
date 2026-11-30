@@ -1,4 +1,4 @@
-{{-- Certification history. Data: $data['history'], $data['files']; $student --}}
+{{-- Certification history. Data: $data['history']; $student --}}
 @php
 $fmt = fn($date) => $date && !str_starts_with($date, '0000') ?\Carbon\Carbon::parse($date)->format('d M Y') : '-';
 
@@ -26,6 +26,7 @@ $fmt = fn($date) => $date && !str_starts_with($date, '0000') ?\Carbon\Carbon::pa
                         <th class="text-center">Teacher</th>
                         <th class="text-center">Result</th>
                         <th class="text-center">Certificate Date</th>
+                        <th class="text-center">Action</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -49,6 +50,24 @@ $fmt = fn($date) => $date && !str_starts_with($date, '0000') ?\Carbon\Carbon::pa
                             @endif
                         </td>
                         <td class="text-center" data-order="{{ $item->date_certificate }}">{{ $fmt($item->date_certificate) }}</td>
+                        <td class="text-center">
+                            <a href="{{ route('students-biodata.certificates.download', [
+                                'studentId' => $student->id,
+                                'class' => $item->price_id,
+                                'disposition' => 'inline',
+                            ]) }}"
+                                class="btn btn-sm btn-info mr-1" target="_blank" rel="noopener">
+                                <i class="fas fa-eye mr-1"></i>Lihat
+                            </a>
+                            <a href="{{ route('students-biodata.certificates.download', [
+                                'studentId' => $student->id,
+                                'class' => $item->price_id,
+                                'disposition' => 'attachment',
+                            ]) }}"
+                                class="btn btn-sm btn-success">
+                                <i class="fas fa-download mr-1"></i>Download
+                            </a>
+                        </td>
                     </tr>
                     @endforeach
                 </tbody>

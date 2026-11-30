@@ -755,6 +755,21 @@ class SertificateController extends Controller
                     'message' => 'Class ID is required.',
                 ], 400);
             }
+            if (!ctype_digit((string) $classId) || (int) $classId < 1) {
+                return response()->json([
+                    'code' => '400',
+                    'message' => 'Class ID must be a positive integer.',
+                ], 400);
+            }
+            $classId = (int) $classId;
+
+            $disposition = $request->input('disposition', 'inline');
+            if (!in_array($disposition, ['inline', 'attachment'], true)) {
+                return response()->json([
+                    'code' => '400',
+                    'message' => 'Invalid certificate disposition.',
+                ], 400);
+            }
 
             $getStudent = Students::with('teacher')->findOrFail($studentId);
 
@@ -801,6 +816,8 @@ class SertificateController extends Controller
                 ->where('student_scores.price_id', $classId)
                 ->where('student_scores.student_id', $studentId)
                 ->where('student_scores.test_id', 3) // Coba ambil test_id 3 dulu
+                ->orderByDesc('student_scores.date')
+                ->orderByDesc('student_scores.id')
                 ->first();
 
             // Jika tidak ditemukan test_id 3, baru cari test_id 2
@@ -811,6 +828,15 @@ class SertificateController extends Controller
                     ->where('student_scores.price_id', $classId)
                     ->where('student_scores.student_id', $studentId)
                     ->where('student_scores.test_id', 2) // Cari test_id 2
+                    ->orderByDesc('student_scores.date')
+                    ->orderByDesc('student_scores.id')
+                    ->first();
+            }
+            if (is_null($available_score)) {
+                $available_score = StudentScore::where('price_id', $classId)
+                    ->where('student_id', $studentId)
+                    ->orderByDesc('date')
+                    ->orderByDesc('id')
                     ->first();
             }
 
@@ -833,7 +859,9 @@ class SertificateController extends Controller
                     'day_2' => $getStudent->day2,
                     'course_time' => $getStudent->course_time,
                     'teacher_id' => $getStudent->id_teacher,
-                    'date_certificate' => $getStudent->date_certificate != null ? $getStudent->date_certificate : $available_score->date,
+                    'date_certificate' => $isCurrentClass && $getStudent->date_certificate
+                        ? $getStudent->date_certificate
+                        : ($available_score->date ?? now()->toDateString()),
                 ]);
                 $dateToDisplay = $data->date_certificate ? \Carbon\Carbon::parse($data->date_certificate)->format('j F Y') : \Carbon\Carbon::now()->format('j F Y');
             }
@@ -1018,7 +1046,7 @@ class SertificateController extends Controller
             $pdfContent = $pdf->Output('', 'S');
             return response($pdfContent, 200)
                 ->header('Content-Type', 'application/pdf')
-                ->header('Content-Disposition', 'inline; filename=\"certificate.pdf\"');
+                ->header('Content-Disposition', $disposition . '; filename="certificate-' . $getStudent->id . '-class-' . $classId . '.pdf"');
         } catch (\Throwable $th) {
             return response()->json([
                 'code' => '500',

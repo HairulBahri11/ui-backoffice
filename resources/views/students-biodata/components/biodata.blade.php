@@ -12,7 +12,7 @@ $rows = [
 'Class' => $student->class_name ?? '-',
 'Schedule' => $data['schedule'] ?: '-',
 'Teacher' => $student->teacher_name ?? '-',
-'Learning Mode' => $student->is_online ? 'Online' : 'Offline',
+
 'Point Balance' => number_format($student->total_point ?? 0),
 ];
 @endphp
@@ -79,6 +79,123 @@ $rows = [
         </div>
     </div>
 </div>
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h4 class="card-title"><i class="fas fa-sticky-note text-primary mr-2"></i>Student Notes</h4>
+        <button type="button" class="btn btn-primary btn-sm" data-toggle="modal" data-target="#createStudentNoteModal">
+            <i class="fas fa-plus mr-1"></i>Add Note
+        </button>
+    </div>
+    <div class="card-body">
+        @if (session('success'))
+        <div class="alert alert-success">{{ session('success') }}</div>
+        @endif
+
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered">
+                <thead>
+                    <tr>
+                        <th>Written By</th>
+                        <th>Note</th>
+                        <th class="text-center">Date</th>
+                        <th class="text-center">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($data['notes'] as $note)
+                    @php($noteErrors = $errors->getBag('edit-note-' . $note->id))
+                    <tr>
+                        <td>{{ $note->author_name }}</td>
+                        <td style="white-space: pre-wrap;">{{ $note->content }}</td>
+                        <td class="text-center text-nowrap">
+                            {{ \Carbon\Carbon::parse($note->created_at)->format('d M Y H:i') }}
+                            @if ($note->updated_at !== $note->created_at)
+                            <small class="d-block text-muted">(edited)</small>
+                            @endif
+                        </td>
+                        <td class="text-center text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-primary"
+                                onclick="document.getElementById('edit-note-{{ $note->id }}').classList.toggle('d-none')">
+                                Edit
+                            </button>
+                            <form action="{{ route('students-biodata.notes.destroy', [$student->id, $note->id]) }}"
+                                method="POST" class="d-inline" onsubmit="return confirm('Delete this note?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    <tr id="edit-note-{{ $note->id }}" class="{{ $noteErrors->any() ? '' : 'd-none' }}">
+                        <td colspan="4">
+                            <form action="{{ route('students-biodata.notes.update', [$student->id, $note->id]) }}"
+                                method="POST">
+                                @csrf
+                                @method('PUT')
+                                <div class="form-group mb-2">
+                                    <label for="note-content-{{ $note->id }}">Edit note</label>
+                                    <textarea id="note-content-{{ $note->id }}" name="content" rows="3"
+                                        class="form-control @if ($noteErrors->has('content')) is-invalid @endif"
+                                        maxlength="5000" required>{{ old('content', $note->content) }}</textarea>
+                                    @error('content', 'edit-note-' . $note->id)
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+                            </form>
+                        </td>
+                    </tr>
+                    @empty
+                    <tr>
+                        <td colspan="4" class="text-center text-muted">No notes yet for this student.</td>
+                    </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="createStudentNoteModal" tabindex="-1" role="dialog"
+    aria-labelledby="createStudentNoteModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <form action="{{ route('students-biodata.notes.store', $student->id) }}" method="POST">
+            @csrf
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="createStudentNoteModalLabel">Add Student Note</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group mb-0">
+                        <label for="student-note-content">Note</label>
+                        <textarea id="student-note-content" name="new_note" rows="4"
+                            class="form-control @error('new_note') is-invalid @enderror"
+                            maxlength="5000" required>{{ old('new_note') }}</textarea>
+                        @error('new_note')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Note</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+@if ($errors->has('new_note'))
+<script>
+    $(function() {
+        $('#createStudentNoteModal').modal('show');
+    });
+</script>
+@endif
 
 <div class="card">
     <div class="card-header">

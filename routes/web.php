@@ -153,6 +153,12 @@ Route::middleware(['web'])->group(function () {
     Route::prefix('students-biodata')->group(function () {
         Route::get('/', [StudentBiodataController::class, 'index'])->name('students-biodata.index');
         Route::get('/search', [StudentBiodataController::class, 'search'])->name('students-biodata.search');
+        Route::get('/{studentId}/certificates/download', [\App\Http\Controllers\API\SertificateController::class, 'getNewResult'])
+            ->middleware('auth:staff,teacher')
+            ->name('students-biodata.certificates.download');
+        Route::post('/{student}/notes', [\App\Http\Controllers\StudentNoteController::class, 'store'])->name('students-biodata.notes.store');
+        Route::put('/{student}/notes/{note}', [\App\Http\Controllers\StudentNoteController::class, 'update'])->name('students-biodata.notes.update');
+        Route::delete('/{student}/notes/{note}', [\App\Http\Controllers\StudentNoteController::class, 'destroy'])->name('students-biodata.notes.destroy');
     });
 
     Route::prefix('history-chat')->group(function () {

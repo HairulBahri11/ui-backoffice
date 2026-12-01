@@ -26,7 +26,7 @@
                         </span>
                     </div>
                     <div class="text-muted small mb-2">
-                        <i class="fas fa-chalkboard-teacher mr-1"></i>Teacher: Not recorded
+                        <i class="fas fa-chalkboard-teacher mr-1"></i>Teacher: {{ $item->teacher_name ?: '-' }}
                         <span class="mx-1">&middot;</span>
                         <i class="fas fa-calendar-alt mr-1"></i>{{ $item->date ? \Carbon\Carbon::parse($item->date)->format('d M Y') : '-' }}
                     </div>

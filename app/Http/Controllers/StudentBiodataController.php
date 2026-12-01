@@ -73,7 +73,7 @@ class StudentBiodataController extends Controller
                 $data = match ($section) {
                     'movement' => $this->movement($student->id),
                     'attendance' => $this->attendance($student->id),
-                    'tests' => $this->tests($student->id),
+                    'tests' => $this->tests($student),
                     'certificates' => $this->certificates($student),
                     'points' => $this->points($student),
                     'payments' => $this->payments($student->id),
@@ -314,8 +314,9 @@ class StudentBiodataController extends Controller
     /* ---------------------------------------------------------------
      | Test history
      * ------------------------------------------------------------- */
-    private function tests(int $studentId): array
+    private function tests(object $student): array
     {
+        $studentId = $student->id;
         $scores = DB::table('student_scores')
             ->leftJoin('tests', 'tests.id', 'student_scores.test_id')
             ->leftJoin('price', 'price.id', 'student_scores.price_id')
@@ -337,7 +338,51 @@ class StudentBiodataController extends Controller
             ->get()
             ->groupBy('student_score_id');
 
-        $scores->each(function ($score) use ($details) {
+        // student_scores tidak menyimpan guru, jadi guru diturunkan dari kelas siswa pada tanggal tes.
+        $teacherNames = DB::table('teacher')->pluck('name', 'id');
+
+        // 1) Guru yang mengajar siswa di kelas (price_id) yang sama, pada tanggal absensi terdekat dengan tanggal tes.
+        $attendances = DB::table('attendance_details')
+            ->join('attendances', 'attendances.id', 'attendance_details.attendance_id')
+            ->where('attendance_details.student_id', $studentId)
+            ->where('attendance_details.is_deleted', '0')
+            ->whereNotNull('attendances.teacher_id')
+            ->select('attendances.price_id', 'attendances.date', 'attendances.teacher_id')
+            ->get()
+            ->groupBy('price_id');
+
+        // 2) Riwayat perpindahan kelas (guru tujuan pada kelas tersebut).
+        $movements = DB::table('student_class_movements')
+            ->where('student_id', $studentId)
+            ->whereNotNull('to_teacher_id')
+            ->orderBy('created_at')
+            ->get();
+
+        $scores->each(function ($score) use ($details, $attendances, $movements, $teacherNames, $student) {
+            $teacherId = null;
+            $scoreTime = $score->date ? strtotime($score->date) : null;
+
+            if ($scoreTime && $attendances->has($score->price_id)) {
+                $nearest = $attendances->get($score->price_id)->sortBy(
+                    fn($row) => abs(strtotime($row->date) - $scoreTime)
+                )->first();
+                $teacherId = $nearest->teacher_id;
+            }
+
+            if (!$teacherId) {
+                $move = $movements->where('to_price_id', $score->price_id)
+                    ->filter(fn($row) => !$scoreTime || strtotime($row->created_at) <= $scoreTime + 86400)
+                    ->last() ?? $movements->where('to_price_id', $score->price_id)->first();
+                $teacherId = $move->to_teacher_id ?? null;
+            }
+
+            // 3) Terakhir: guru siswa saat ini bila kelasnya sama dengan kelas tes.
+            if (!$teacherId && $student->priceid == $score->price_id) {
+                $teacherId = $student->id_teacher;
+            }
+
+            $score->teacher_name = $teacherId ? ($teacherNames[$teacherId] ?? null) : null;
+
             $grade = \Helper::getGrade($score->average_score);
             $score->grade_badge = in_array($grade, ['A', 'B']) ? 'badge-success' : ($grade == 'C' ? 'badge-warning' : 'badge-danger');
             $score->details = $details->get($score->id, collect());

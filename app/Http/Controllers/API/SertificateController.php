@@ -864,7 +864,15 @@ class SertificateController extends Controller
                         : ($available_score->date ?? now()->toDateString()),
                 ]);
                 $dateToDisplay = $data->date_certificate ? \Carbon\Carbon::parse($data->date_certificate)->format('j F Y') : \Carbon\Carbon::now()->format('j F Y');
+                $history_certificate = $data;
             }
+
+            // Teacher yang tampil di sertifikat adalah teacher saat sertifikasi (history-certificate),
+            // bukan teacher siswa saat ini. Fallback ke teacher siswa hanya jika history tidak mencatat teacher.
+            $certificateTeacher = $history_certificate->teacher_id
+                ? \App\Models\Teacher::find($history_certificate->teacher_id)
+                : null;
+            $certificateTeacher = $certificateTeacher ?: $getStudent->teacher;
 
 
             new \App\Libraries\Pdf();
@@ -1035,10 +1043,10 @@ class SertificateController extends Controller
 
             $pdf->SetFont('Arial', 'B', 20);
             $pdf->SetXY(200, 187);
-            $pdf->Cell(40, 10, $getStudent->teacher->name ?? '', '', 0, 'L');
+            $pdf->Cell(40, 10, $certificateTeacher->name ?? '', '', 0, 'L');
 
-            if ($getStudent->teacher && $getStudent->teacher->signature) {
-                $pdf->Image('https://ui-payment.primtechdev.com/storage/' . $getStudent->teacher->signature, 215, 170, 19.2, 12.6);
+            if ($certificateTeacher && $certificateTeacher->signature) {
+                $pdf->Image('https://ui-payment.primtechdev.com/storage/' . $certificateTeacher->signature, 215, 170, 19.2, 12.6);
             }
 
             $pdf->Image('https://ui-payment.primtechdev.com/principal.png', 70, 170, 19.2, 12.6);

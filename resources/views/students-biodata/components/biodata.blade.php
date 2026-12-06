@@ -1,4 +1,4 @@
-{{-- Biodata + riwayat registrasi + barcode. Data: $student, $data (lihat StudentBiodataController::biodata) --}}
+{{-- Biodata (termasuk tanggal registrasi) + barcode. Data: $student, $data (lihat StudentBiodataController::biodata) --}}
 @php
 $fmt = fn($date) => $date && !str_starts_with($date, '0000') ?\Carbon\Carbon::parse($date)->format('d M Y') : '-';
 $rows = [
@@ -12,7 +12,9 @@ $rows = [
 'Class' => $student->class_name ?? '-',
 'Schedule' => $data['schedule'] ?: '-',
 'Teacher' => $student->teacher_name ?? '-',
-
+'Registration Date' => $fmt($student->entrydate),
+'Branch' => $data['profile']->branch_name ?? '-',
+'Heard About Us From' => $student->know ?: '-',
 'Point Balance' => number_format($student->total_point ?? 0),
 ];
 @endphp
@@ -196,54 +198,3 @@ $rows = [
     });
 </script>
 @endif
-
-<div class="card">
-    <div class="card-header">
-        <h4 class="card-title"><i class="fas fa-clipboard-check text-primary mr-2"></i>Registration History</h4>
-    </div>
-    <div class="card-body">
-        <div class="row mb-2">
-            <div class="col-md-3 mb-3">
-                <small class="text-muted d-block">Registration Date</small>
-                <span class="font-weight-bold text-dark">{{ $fmt($student->entrydate) }}</span>
-            </div>
-
-            <div class="col-md-3 mb-3">
-                <small class="text-muted d-block">Branch</small>
-                <span class="font-weight-bold text-dark">{{ $data['profile']->branch_name ?? '-' }}</span>
-            </div>
-            <div class="col-md-3 mb-3">
-                <small class="text-muted d-block">Heard About Us From</small>
-                <span class="font-weight-bold text-dark">{{ $student->know ?: '-' }}</span>
-            </div>
-
-        </div>
-
-        <h6 class="font-weight-bold text-dark mt-2">Registration Payments</h6>
-        <div class="table-responsive">
-            <table class="table table-sm table-bordered table-head-bg-info data-table"
-                data-empty="No registration payment recorded.">
-                <thead>
-                    <tr>
-                        <th class="text-center">Date</th>
-                        <th class="text-center">Receipt</th>
-                        <th class="text-center">Method</th>
-                        <th class="text-center">Received By</th>
-                        <th class="text-center">Amount</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($data['registrationPayments'] as $pay)
-                    <tr>
-                        <td class="text-center" data-order="{{ $pay->paydate }}">{{ $fmt($pay->paydate) }}</td>
-                        <td class="text-center">#{{ $pay->receipt }}</td>
-                        <td class="text-center">{{ $pay->method ?: '-' }}</td>
-                        <td>{{ $pay->username ?: '-' }}</td>
-                        <td class="text-right" data-order="{{ $pay->amount }}">Rp {{ number_format($pay->amount, 0, ',', '.') }}</td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>

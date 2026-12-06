@@ -15,7 +15,7 @@ class StudentBiodataController extends Controller
      */
     public const SECTIONS = [
         'biodata' => [
-            'label' => 'Biodata (Registration History & Barcode)',
+            'label' => 'Biodata & Barcode',
             'icon' => 'fa-id-card',
             'view' => 'students-biodata.components.biodata',
         ],
@@ -145,7 +145,7 @@ class StudentBiodataController extends Controller
     }
 
     /* ---------------------------------------------------------------
-     | Biodata + Registration history + Barcode
+     | Biodata (termasuk tanggal registrasi) + Barcode
      * ------------------------------------------------------------- */
     private function biodata(object $student): array
     {
@@ -164,19 +164,10 @@ class StudentBiodataController extends Controller
             ->select('parents.name', 'parents.no_hp', 'parents.gender')
             ->get();
 
-        $registrationPayments = DB::table('paydetail')
-            ->join('payment', 'payment.id', 'paydetail.paymentid')
-            ->where('paydetail.studentid', $student->id)
-            ->where('paydetail.category', 'REGISTRATION')
-            ->select('payment.id as receipt', 'payment.paydate', 'payment.method', 'payment.username', 'paydetail.amount')
-            ->orderBy('payment.paydate')
-            ->get();
-
         return [
             'profile' => $profile,
             'schedule' => $this->scheduleLabel($days[$student->day1] ?? null, $days[$student->day2] ?? null, $student->course_time),
             'parents' => $parents,
-            'registrationPayments' => $registrationPayments,
             'notes' => DB::table('student_notes')
                 ->where('student_id', $student->id)
                 ->orderByDesc('created_at')

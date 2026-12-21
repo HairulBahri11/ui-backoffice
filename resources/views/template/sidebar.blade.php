@@ -228,7 +228,7 @@
                 </li>
                 @endif
                 @if ((Auth::guard('staff')->check()) ||
-                (Auth::guard('teacher')->check() && (Auth::guard('teacher')->user()->id == 21 || Auth::guard('teacher')->user()->id == 33)))
+                (Auth::guard('teacher')->check() && (Auth::guard('teacher')->user()->id == 21 || Auth::guard('teacher')->user()->id == 33) || Auth::guard('teacher')->user()->id == 20))
                 <li class="nav-item {{ Request::segment(1) == 'saldo-awal' ? 'active' : '' }}">
                     <a href="{{ url('/saldo-awal') }}" class="collapsed">
                         <i class="fas fa-upload"></i>
@@ -320,6 +320,17 @@
                         <p>Student’s Barcode</p>
                     </a>
                 </li>
+                <li class="nav-item {{ Request::segment(1) == 'follow-up' ? 'active' : '' }}">
+                    <a href="{{ url('/follow-up') }}" class="collapsed">
+                        <i class="fas fa-database"></i>
+                        <p>Follow Up</p>
+                    </a>
+
+                </li>
+                @endif
+
+                @if(Auth::guard('teacher')->check())
+
                 <li class="nav-item {{ Request::segment(1) == 'follow-up' ? 'active' : '' }}">
                     <a href="{{ url('/follow-up') }}" class="collapsed">
                         <i class="fas fa-database"></i>

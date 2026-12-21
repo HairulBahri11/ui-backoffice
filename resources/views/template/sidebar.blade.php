@@ -329,16 +329,7 @@
                 </li>
                 @endif
 
-                @if(Auth::guard('teacher')->check())
 
-                <li class="nav-item {{ Request::segment(1) == 'follow-up' ? 'active' : '' }}">
-                    <a href="{{ url('/follow-up') }}" class="collapsed">
-                        <i class="fas fa-database"></i>
-                        <p>Follow Up</p>
-                    </a>
-
-                </li>
-                @endif
 
 
                 @if ((Auth::guard('staff')->check() && Auth::guard('staff')->user()->id == 7) ||
@@ -364,6 +355,14 @@
                         <i class="fas fa-pen-alt"></i>
                         <p>Lesson Plan</p>
                     </a>
+                </li>
+
+                <li class="nav-item {{ Request::segment(1) == 'follow-up' ? 'active' : '' }}">
+                    <a href="{{ url('/follow-up') }}" class="collapsed">
+                        <i class="fas fa-database"></i>
+                        <p>Follow Up</p>
+                    </a>
+
                 </li>
 
                 @endif

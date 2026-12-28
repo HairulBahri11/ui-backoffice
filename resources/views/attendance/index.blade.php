@@ -1139,6 +1139,17 @@
 </div>
 
     <script>
+        // Select2 v4: nilai harus di-set lewat .val() + trigger('change').
+        // (.select2("val", x) adalah API Select2 v3 dan tidak berefek di v4)
+        function setUpdateClassSelects(day1, day2, course, idTeacher) {
+            $('#update_day_one').val(String(day1)).trigger('change');
+            $('select[name="update_day_two"]').val(String(day2)).trigger('change');
+            $('#update_level').val(String(course)).trigger('change');
+            $('select[name="update_teacher"]').val(String(idTeacher)).trigger('change');
+            // Type harus dipilih ulang setiap kali modal dibuka
+            $('#updateClassModal select[name="type"]').val('').trigger('change');
+        }
+
         function updateModalReg(id) {
             var program = $('#regprogramModal' + id).val();
             var dayOne = $('#regdayOneModal' + id).val();
@@ -1161,10 +1172,7 @@
             $('#update_time').val(courseTime);
             $('#old_teacher').val(teacherOld);
             $('input[name="update_course_time"]').val(courseTime);
-            $("#update_day_one").select2("val", day1);
-            $('select[name="update_day_two"]').select2("val", day2);
-            $('#update_level').select2("val", course);
-            $('select[name="update_teacher"]').select2("val", idTeacher);
+            setUpdateClassSelects(day1, day2, course, idTeacher);
             // $('.rowStudent').empty();
             // $.ajax({
             //     type: "get",
@@ -1194,7 +1202,8 @@
             var day2 = $('#prvday2Modal' + id).val();
             var course = $('#prvclassModal' + id).val();
             var idTeacher = $('#prvidteacherModal' + id).val();
-            var teacherOld = $('#regteacherOldModal' + id).val();
+            // card Private tidak punya input hidden "teacher old"; id teacher kelasnya = idTeacher
+            var teacherOld = idTeacher;
             var day = day1 != day2 ? dayOne + ' & ' + dayTwo : dayOne
             $('#editJadwalModalLabel').html('Update Class ' + program + ' (' + day + ' ' + courseTime +
                 ') ' +
@@ -1206,10 +1215,7 @@
             $('#update_time').val(courseTime);
             $('#old_teacher').val(teacherOld);
             $('input[name="update_course_time"]').val(courseTime);
-            $("#update_day_one").select2("val", day1);
-            $('select[name="update_day_two"]').select2("val", day2);
-            $('select[name="update_level"]').select2("val", 32);
-            $('select[name="update_teacher"]').select2("val", idTeacher);
+            setUpdateClassSelects(day1, day2, course, idTeacher);
         }
     </script>
    

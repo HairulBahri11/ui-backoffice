@@ -1751,19 +1751,92 @@ class AttendanceController extends Controller
             $movementUser = Auth::guard('staff')->user()->name ?? Auth::guard('teacher')->user()->name ?? null;
 
             if ($request->type == 'edit') {
-                $movedStudents = DB::table('student')->where('priceid', $priceId)->where("day1", $reqDay1)
-                    ->where("day2", $reqDay2)
-                    ->where('course_time', $reqTime)->where('id_teacher', $teacherOld)->pluck('id');
+                // Edit = koreksi data kelas (jadwal / level / teacher), BUKAN promosi.
+                // Riwayat attendance terikat ke kombinasi (price_id, day1, day2, course_time, teacher_id),
+                // jadi saat kelas siswa diubah, attendances & order_reviews harus ikut dipindah
+                // (sama seperti transfer class) supaya riwayat kelas sebelumnya tidak hilang.
+                $newPrice = $request->filled('update_level') ? $request->update_level : $priceId;
+                $newDay1 = $request->filled('update_day_one') ? $request->update_day_one : $reqDay1;
+                $newDay2 = $request->filled('update_day_two') ? $request->update_day_two : $reqDay2;
+                $newTime = $request->filled('update_course_time') ? $request->update_course_time : $reqTime;
+                $newTeacher = $request->filled('update_teacher') ? $request->update_teacher : $teacherOld;
 
-                DB::table('student')->where('priceid', $priceId)->where("day1", $reqDay1)
-                    ->where("day2", $reqDay2)
-                    ->where('course_time', $reqTime)->where('id_teacher', $teacherOld)->update([
-                        "day1" => $request->update_day_one,
-                        "day2" => $request->update_day_two,
-                        "course_time" => $request->update_course_time,
-                        "priceid" => $request->update_level,
-                        "id_teacher" => $request->update_teacher,
+                $movementTo = [
+                    'price_id' => $newPrice,
+                    'day1' => $newDay1,
+                    'day2' => $newDay2,
+                    'course_time' => $newTime,
+                    'teacher_id' => $newTeacher,
+                ];
+
+                $classChanged = (string) $priceId !== (string) $newPrice
+                    || (string) $reqDay1 !== (string) $newDay1
+                    || (string) $reqDay2 !== (string) $newDay2
+                    || (string) $reqTime !== (string) $newTime
+                    || (string) $teacherOld !== (string) $newTeacher;
+
+                $movedStudents = DB::transaction(function () use (
+                    $priceId, $reqDay1, $reqDay2, $reqTime, $teacherOld,
+                    $newPrice, $newDay1, $newDay2, $newTime, $newTeacher,
+                    $classChanged
+                ) {
+                    $studentQuery = fn () => DB::table('student')->where('priceid', $priceId)->where("day1", $reqDay1)
+                        ->where("day2", $reqDay2)
+                        ->where('course_time', $reqTime)->where('id_teacher', $teacherOld);
+
+                    $ids = $studentQuery()->pluck('id');
+
+                    $studentQuery()->update([
+                        "day1" => $newDay1,
+                        "day2" => $newDay2,
+                        "course_time" => $newTime,
+                        "priceid" => $newPrice,
+                        "id_teacher" => $newTeacher,
                     ]);
+
+                    if (!$classChanged) {
+                        return $ids;
+                    }
+
+                    // Pindahkan riwayat attendance kelas lama ke kelas baru
+                    $attendanceUpdate = [
+                        'price_id' => $newPrice,
+                        'teacher_id' => $newTeacher,
+                        'day1' => $newDay1,
+                        'day2' => $newDay2,
+                        'course_time' => $newTime,
+                        'day1_mutasi' => $reqDay1,
+                        'day2_mutasi' => $reqDay2,
+                        'course_time_mutasi' => $reqTime,
+                        'tgl_mutasi' => now(),
+                    ];
+                    if ((string) $teacherOld !== (string) $newTeacher) {
+                        $attendanceUpdate['mutasi_teacher'] = $teacherOld;
+                    }
+                    DB::table('attendances')
+                        ->where('price_id', $priceId)
+                        ->where('day1', $reqDay1)
+                        ->where('day2', $reqDay2)
+                        ->where('course_time', $reqTime)
+                        ->where('teacher_id', $teacherOld)
+                        ->update($attendanceUpdate);
+
+                    // order_reviews menyimpan label kelas berupa teks "Program Day1 Day2 On Time"
+                    $classLabel = function ($price, $d1, $d2, $time) {
+                        $program = DB::table('price')->where('id', $price)->value('program');
+                        $day1Name = DB::table('day')->where('id', $d1)->value('day');
+                        $day2Name = DB::table('day')->where('id', $d2)->value('day');
+                        return $program . ' ' . substr($day1Name, 0, 3) . ' ' . substr($day2Name, 0, 3) . ' On ' . $time;
+                    };
+                    $oldLabel = $classLabel($priceId, $reqDay1, $reqDay2, $reqTime);
+                    $newLabel = $classLabel($newPrice, $newDay1, $newDay2, $newTime);
+                    DB::table('order_reviews')
+                        ->where('id_teacher', $teacherOld)
+                        ->where('class', $oldLabel)
+                        ->update(['id_teacher' => $newTeacher, 'class' => $newLabel]);
+
+                    return $ids;
+                });
             } else {
                 // siswa yang benar-benar pindah kelas (kriteria sama dengan update "New Class" di bawah)
                 $movedStudents = DB::table('student')->where('priceid', $priceId)->where('is_class_new', false)->where("day1", $reqDay1)
